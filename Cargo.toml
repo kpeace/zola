@@ -9,3 +9,6 @@ edition = "2021"
 clap = { version = "4.0", features = ["derive"] }
 nostr-sdk = "0.35.0"
 chrono = "0.4.38"
+tokio = { version = "1.40.0", features = ["full"] }
+glob = "*"
+futures = "0.3"
