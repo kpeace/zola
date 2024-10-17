@@ -1,4 +1,4 @@
-use clap::{Parser, Subcommand, Args};
+use clap::{Parser, Subcommand, Args, ArgAction};
 use std::path::PathBuf;
 
 
@@ -14,7 +14,7 @@ pub struct Cli {
 pub enum Commands {
     /// Adds posts/documents to blog/site
     New(NewArgs),
-    /// Depoly blog/site to Nostr relays
+    /// Deploy blog/site to Nostr relays
     Deploy(DeployArgs),
 }
 
@@ -29,6 +29,19 @@ pub struct DeployArgs {
 
 #[derive(Args, Debug)]
 pub struct NewArgs {
+    /// post title. Will be the title tag and the name of the file
     #[arg(short = 't', long)]
     pub title: String,
+    
+    /// path in which to place the new post
+    #[arg(short='c', long, value_name = "DIR")]
+    pub content_dir: PathBuf,
+
+    /// optional date for post in RFC 3339 format. Default: now()
+    #[arg(short = 'd', long)]
+    pub date: Option<String>,
+
+    /// overide file if it already exists
+    #[arg(short, long, action(ArgAction::SetTrue))]
+    pub force: bool,
 }
