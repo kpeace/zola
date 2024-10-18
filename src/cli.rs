@@ -25,6 +25,9 @@ pub struct DeployArgs {
 
     #[arg(short, long, value_name = "DIR")]
     pub path: PathBuf,
+
+    #[arg(short = 'r', long)]
+    pub relays: Vec<String>,
 }
 
 #[derive(Args, Debug)]

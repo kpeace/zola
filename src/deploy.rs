@@ -26,10 +26,7 @@ pub async fn do_deploy(args : DeployArgs) -> Result<(), ()> {
         return Err(());
     }
 
-    let mut relays : Vec<String> = Vec::new();
-    relays.push("ws://192.168.68.104:7007".to_string());
-
-    event_publisher::publish_events(args.path.as_path(), relays.as_slice(), sign_key).await;
+    event_publisher::publish_events(args.path.as_path(), args.relays.as_slice(), sign_key).await;
 
     Ok(())
 }
