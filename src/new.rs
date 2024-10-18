@@ -8,6 +8,7 @@ macro_rules! RAW_NEW_CONTENT {
 "+++
 title = {title}
 date = {date}
+hashtags = 
 draft = true
 +++
 # {title}

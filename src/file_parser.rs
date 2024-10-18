@@ -69,7 +69,11 @@ pub fn parse_file(path : &std::path::Path) -> Result<EventBuilder, FileParseErro
         } else if in_header {
             // here call parse_tag and add to vector
             match parse_tag(&line) {
-                Some(tag) => tags_list.push(tag),
+                Some(tags ) =>{
+                    for tag in tags {
+                        tags_list.push(tag);
+                    }
+                },
                 None => continue,
              };
 
@@ -79,7 +83,7 @@ pub fn parse_file(path : &std::path::Path) -> Result<EventBuilder, FileParseErro
     Ok(EventBuilder::long_form_text_note(post_content, tags_list))
 }
 
-fn parse_tag(tag_line : &String) -> Option<Tag> {
+fn parse_tag(tag_line : &String) -> Option<Vec<Tag>> {
     let parts : Vec<&str> = tag_line.split('=').collect();
     // TODO remove optimisitc assumption that the tags are well formed
 
@@ -88,35 +92,79 @@ fn parse_tag(tag_line : &String) -> Option<Tag> {
     }
      
     match parts[0].trim() {
-        "title" => Some(Tag::title(parts[1].trim())),
-        "date" => match parse_published_date(parts[1].trim()) {
-            Some(timestamp) => Some(Tag::from_standardized(TagStandard::PublishedAt(timestamp))),
-            None => None,
-        },
+        "title" => parse_title(parts[1].trim()),
+        "date" => parse_published_date(parts[1].trim()),
+        "hashtags" => parse_tags(parts[1]),
         &_ => None,
     }
     
 }
 
-fn parse_published_date(date_str: &str) -> Option<Timestamp> {
+fn parse_title(title: &str) -> Option<Vec<Tag>> {
+    Some(vec![Tag::title(title),Tag::identifier(title)])
+}
+
+fn parse_published_date(date_str: &str) -> Option<Vec<Tag>> {
     match DateTime::parse_from_rfc3339(date_str) {
-        Ok(parsed) => Some(Timestamp::from_secs(parsed.timestamp() as u64)),
+        Ok(parsed) => Some(vec![
+            Tag::from_standardized(TagStandard::PublishedAt(
+            Timestamp::from_secs(parsed.timestamp() as u64)))
+            ]),
         Err(_) => None,
     }
 }
 
+fn parse_tags(tags: &str) -> Option<Vec<Tag>> {
+    if tags.is_empty() {
+        return Some(Vec::new())
+    }
+
+    Some(tags.split(",").map(
+        |s| Tag::from_standardized(TagStandard::Hashtag(String::from(s.trim())))).collect::<Vec<_>>())
+}
+
 #[cfg(test)]
 mod tests {
-    use nostr_sdk::Timestamp;
+    use nostr_sdk::Tag;
     use chrono::DateTime;
-    use crate::file_parser::parse_published_date;
+
+    use super::parse_tags;
 
     #[test]
     pub fn test_date_conversion() {
+        use crate::file_parser::parse_published_date;
+
         // what we are testing here is the conversion between std structs and nostr sdk structs
         let date_str = "2024-09-03T19:34:11+03:00";
-        let nostr_ts: Timestamp = parse_published_date(date_str).expect("Error in parsing date_str, not rfc3339 format");
+        let date_tag: &Tag = &(parse_published_date(date_str).unwrap()[0]);
+        let nostr_ts = date_tag.content().unwrap();
         let sdk_ts  = DateTime::parse_from_rfc3339(date_str).unwrap();
-        assert_eq!(sdk_ts.timestamp() as u64, nostr_ts.as_u64());
+        assert_eq!(format!("{}", sdk_ts.timestamp()) , nostr_ts);
+    }
+
+    #[test]
+    pub fn test_parse_tags() {
+        use nostr_sdk::{Tag, TagStandard};
+
+        let expected: Vec<Tag> = vec![
+            Tag::from_standardized(TagStandard::Hashtag(String::from("tag_a"))),
+            Tag::from_standardized(TagStandard::Hashtag(String::from("tag_b"))),
+            Tag::from_standardized(TagStandard::Hashtag(String::from("tag_c"))),
+            ];
+        
+        let tags1 = parse_tags("tag_a,tag_b,tag_c");
+        assert_eq!(tags1.unwrap(), expected);
+
+        let tags2 = parse_tags("tag_a, tag_b, tag_c");
+        assert_eq!(tags2.unwrap(), expected);
+
+        let tags3 = parse_tags("tag_a,tag_b, tag_c");
+        assert_eq!(tags3.unwrap(), expected);
+
+        let tags4 = parse_tags("tag_a");
+        assert_eq!(tags4.unwrap(), vec![Tag::from_standardized(TagStandard::Hashtag(String::from("tag_a")))]);
+
+        let tags5 = parse_tags("");
+        assert_eq!(tags5.unwrap(), vec![]);
     }
 }
