@@ -21,8 +21,14 @@ impl EventsList {
     pub fn add_from_path(&mut self, path : &std::path::Path) {
         let glob_pattern = path.join("**/*.md");
         for entry in glob(&glob_pattern.to_string_lossy()).expect("Failed gto read glob pattern") {
+            
             match entry {
-                Ok(file) => self.add_from_file(file.as_path()),
+                Ok(file) => {
+                    // in hugo '_index.md' are special files which don't contain content. Skip them until we decide what to do with them
+                    if file.file_name().unwrap() != "_index.md" {
+                        self.add_from_file(file.as_path())
+                    }
+                },
                 Err(error) => eprintln!("{}", error),
             }
 
