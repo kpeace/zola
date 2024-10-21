@@ -1,6 +1,7 @@
 use nostr_sdk::prelude::*;
 use std::fs::File;
 use std::io::{BufReader, BufRead};
+use std::time::{SystemTimeError, UNIX_EPOCH};
 use nostr_sdk::types::time::Timestamp;
 use chrono::DateTime;
 
@@ -9,6 +10,8 @@ pub enum FileParseError {
     OpenError(std::io::Error),
     // line num (usize), error (std::io::Error)
     LineReadError(usize, std::io::Error),
+    MetadataError(std::io::Error),
+    TimeConversionError(SystemTimeError),
 }
 
 impl std::fmt::Display for FileParseError {
@@ -16,6 +19,8 @@ impl std::fmt::Display for FileParseError {
         match *self {
             FileParseError::OpenError(ref e) => write!(f, "Open File Error: {}", e),
             FileParseError::LineReadError(ref n, ref e) => write!(f, "At line {} read error: {}", n, e),
+            FileParseError::MetadataError(ref e) => write!(f, "Can't read metadata of file: {}", e),
+            FileParseError::TimeConversionError(ref e) => write!(f, "Error conveerting to timestamp: {}", e)
         }
     }
 }
@@ -69,7 +74,7 @@ pub fn parse_file(path : &std::path::Path) -> Result<EventBuilder, FileParseErro
         } else if in_header {
             // here call parse_tag and add to vector
             match parse_tag(&line) {
-                Some(tags ) =>{
+                Some(tags) => {
                     for tag in tags {
                         tags_list.push(tag);
                     }
@@ -80,7 +85,26 @@ pub fn parse_file(path : &std::path::Path) -> Result<EventBuilder, FileParseErro
         }
     }
 
-    Ok(EventBuilder::long_form_text_note(post_content, tags_list))
+    let timestamp = match std::fs::metadata(path) {
+        Ok(metadata) => match metadata.modified() {
+            Ok(system_time) => match system_time.duration_since(UNIX_EPOCH){
+                Ok(timestamp) => {
+                    timestamp.as_secs()
+                },
+                Err(error) => {
+                    return Err(FileParseError::TimeConversionError(error))
+                }
+            },
+            Err(error) => {
+                return Err(FileParseError::MetadataError(error))
+            }
+        },
+        Err(error) => {
+            return Err(FileParseError::MetadataError(error));
+        }
+    };
+
+    Ok(EventBuilder::long_form_text_note(post_content, tags_list).custom_created_at(Timestamp::from_secs(timestamp)))
 }
 
 fn parse_tag(tag_line : &String) -> Option<Vec<Tag>> {
