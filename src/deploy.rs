@@ -4,7 +4,6 @@ use crate::event_publisher;
 
 pub async fn do_deploy(args : DeployArgs) -> Result<(), ()> {
     // loading signing key
-
     // TODO add removal of "nsec" prefix
     let sign_key_result = Keys::parse( &args.private_key);
 
@@ -26,7 +25,7 @@ pub async fn do_deploy(args : DeployArgs) -> Result<(), ()> {
         return Err(());
     }
 
-    event_publisher::publish_events(args.path.as_path(), args.relays.as_slice(), sign_key).await;
+    event_publisher::publish_events(args, sign_key).await;
 
     Ok(())
 }

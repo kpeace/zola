@@ -2,6 +2,7 @@ use nostr_sdk::prelude::*;
 use crate::event_collector::EventsList;
 use std::time::Duration;
 use futures::future::join_all;
+use crate::cli::DeployArgs;
 
 enum CommunicationError {
     ConnectionErr(String, nostr_sdk::client::Error),
@@ -21,10 +22,21 @@ impl std::fmt::Display for CommunicationError {
     }
 }
 
-pub async fn publish_events(path: &std::path::Path, relays: &[String], sign_key: Keys) {
+pub async fn publish_events(args: DeployArgs, sign_key: Keys) {
     // lets collect all events
     let mut events = crate::event_collector::EventsList::new(sign_key.clone());
-    events.add_from_path(path);
+    events.add_from_path(args.path.as_path());
+
+    if args.print {
+        for event in events.get() {
+            let json_event = match event.try_as_pretty_json() {
+                Ok(json) => json,
+                Err(error) => format!("Error parsing event to json: {}. Skiping", error),
+            };
+
+            println!("{}",json_event);
+        }
+    }
 
     // create the client
     let opts = Options::new()
@@ -34,7 +46,7 @@ pub async fn publish_events(path: &std::path::Path, relays: &[String], sign_key:
     let client = Client::with_opts(&sign_key, opts);
 
     // add relays to client
-    for url in relays {
+    for url in args.relays.as_slice() {
         // connects to relays sequntially. this can be improved and done in parallel
         match client.add_relay(url).await {
             Err(error) => eprint!("Error adding relay {}: {}", url, error),
@@ -44,7 +56,7 @@ pub async fn publish_events(path: &std::path::Path, relays: &[String], sign_key:
 
     let mut futures = vec![];
 
-    for relay in relays {
+    for relay in args.relays.as_slice() {
         let publish_future = publish_to_relay(relay, &events, &client);
         futures.push(publish_future);
     }

@@ -23,11 +23,15 @@ pub struct DeployArgs {
     #[arg(short = 'k', long)]
     pub private_key: String,
 
-    #[arg(short, long, value_name = "DIR")]
+    #[arg(short = 'd', long, value_name = "DIR")]
     pub path: PathBuf,
 
     #[arg(short = 'r', long)]
     pub relays: Vec<String>,
+
+    /// prints events before sending
+    #[arg(short = 'p', long, action(ArgAction::SetTrue))]
+    pub print: bool,
 }
 
 #[derive(Args, Debug)]
