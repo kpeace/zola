@@ -24,11 +24,11 @@ impl std::fmt::Display for CommunicationError {
 
 pub async fn publish_events(args: DeployArgs, sign_key: Keys) {
     // lets collect all events
-    let mut events = crate::event_collector::EventsList::new(sign_key.clone());
+    let mut events = crate::event_collector::EventsList::new(sign_key.clone(), args.relays.as_slice());
     events.add_from_path(args.path.as_path());
 
     if args.print {
-        for event in events.get() {
+        for event in events.get_events() {
             let json_event = match event.try_as_pretty_json() {
                 Ok(json) => json,
                 Err(error) => format!("Error parsing event to json: {}. Skiping", error),
@@ -78,7 +78,7 @@ async fn publish_to_relay(relay : &str, events : &EventsList, client : &Client) 
         _ => (),
     }
 
-    for event in events.get() {
+    for event in events.get_events() {
         let send_future = client.send_event_to([relay], event.clone()).await;
         match send_future {
             Err(error) => match client.disconnect_relay(relay).await {
