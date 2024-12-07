@@ -30,8 +30,16 @@ pub struct DeployArgs {
     pub relays: Vec<String>,
 
     /// prints events before sending
+    #[arg(short = 'l', long, action(ArgAction::SetTrue))]
+    pub print_event: bool,
+
+    /// prints summery of events before sending
     #[arg(short = 'p', long, action(ArgAction::SetTrue))]
     pub print: bool,
+
+    // skip publishing. Only collect posts. Used for debuging
+    #[arg(short = 'n', long, action(ArgAction::SetTrue))]
+    pub dry_run: bool,
 }
 
 #[derive(Args, Debug)]

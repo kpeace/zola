@@ -27,7 +27,8 @@ pub async fn publish_events(args: DeployArgs, sign_key: Keys) {
     let mut events = crate::event_collector::EventsList::new(sign_key.clone(), args.relays.as_slice());
     events.add_from_path(args.path.as_path());
 
-    if args.print {
+    if args.print_event {
+        println!("Events to publish:");
         for event in events.get_events() {
             let json_event = match event.try_as_pretty_json() {
                 Ok(json) => json,
@@ -36,6 +37,20 @@ pub async fn publish_events(args: DeployArgs, sign_key: Keys) {
 
             println!("{}",json_event);
         }
+    }
+
+    if args.print {
+        println!("Summery of events to pusblish");
+        for event in events.get_events() {
+            println!("Title: {}, Published: {}, Last Modified {}", 
+                event.get_tag_content(TagKind::Title).unwrap(),
+                event.get_tag_content(TagKind::PublishedAt).unwrap(),
+                event.created_at);
+        }
+    }
+
+    if args.dry_run {
+        return;
     }
 
     // create the client
