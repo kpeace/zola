@@ -128,7 +128,7 @@ impl EventsList {
             let event = match self.events.get(&path) {
                 Some(event) => event,
                 None => {
-                    eprintln!("Error: Could not find event for path: {}", path.to_string_lossy());
+                    eprintln!("Error: Could not find event for path: '{}'. Will not be replacing link: [{}]({})", path.to_string_lossy(), title, path_str);
                     continue;
                 }
             };

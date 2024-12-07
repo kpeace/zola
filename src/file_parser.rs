@@ -3,7 +3,7 @@ use std::fs::File;
 use std::io::{BufReader, BufRead};
 use std::time::{SystemTimeError, UNIX_EPOCH};
 use nostr_sdk::types::time::Timestamp;
-use chrono::DateTime;
+use chrono::{DateTime, ParseError};
 
 #[derive(Debug)]
 pub enum FileParseError {
@@ -11,7 +11,9 @@ pub enum FileParseError {
     // line num (usize), error (std::io::Error)
     LineReadError(usize, std::io::Error),
     MetadataError(std::io::Error),
-    TimeConversionError(SystemTimeError),
+    DateConversionError(SystemTimeError),
+    DateParsingError(String, ParseError),
+    TagParsingError(String),
 }
 
 impl std::fmt::Display for FileParseError {
@@ -20,7 +22,9 @@ impl std::fmt::Display for FileParseError {
             FileParseError::OpenError(ref e) => write!(f, "Open File Error: {}", e),
             FileParseError::LineReadError(ref n, ref e) => write!(f, "At line {} read error: {}", n, e),
             FileParseError::MetadataError(ref e) => write!(f, "Can't read metadata of file: {}", e),
-            FileParseError::TimeConversionError(ref e) => write!(f, "Error conveerting to timestamp: {}", e)
+            FileParseError::DateConversionError(ref e) => write!(f, "Error conveerting to timestamp: {}", e),
+            FileParseError::DateParsingError(ref s, ref e) => write!(f, "Error: Failed to parse date string '{}': {}", s, e),
+            FileParseError::TagParsingError(ref s) => write!(f, "{}", s),
         }
     }
 }
@@ -74,15 +78,27 @@ pub fn parse_file(path : &std::path::Path) -> Result<EventBuilder, FileParseErro
         } else if in_header {
             // here call parse_tag and add to vector
             match parse_tag(&line) {
-                Some(tags) => {
+                Ok(tags) => {
                     for tag in tags {
                         tags_list.push(tag);
                     }
                 },
-                None => continue,
+                Err(error) => return Err(error),
              };
 
         }
+    }
+
+    // make sure that we have the importand tags
+    let mut must_have_tags : Vec<TagKind> = vec![TagKind::Title, TagKind::PublishedAt];
+    for tag in tags_list.clone() {
+        must_have_tags.retain(|x| *x != tag.kind());
+    }
+
+    if must_have_tags.len() > 0 {
+        let str_vec: Vec<String> = must_have_tags.iter().map(|x| x.to_string()).collect();
+        let error_str: String = format!("Missing tags: {:?}", str_vec);
+        return Err(FileParseError::TagParsingError(error_str));
     }
 
     let timestamp = match std::fs::metadata(path) {
@@ -92,7 +108,7 @@ pub fn parse_file(path : &std::path::Path) -> Result<EventBuilder, FileParseErro
                     timestamp.as_secs()
                 },
                 Err(error) => {
-                    return Err(FileParseError::TimeConversionError(error))
+                    return Err(FileParseError::DateConversionError(error))
                 }
             },
             Err(error) => {
@@ -107,43 +123,44 @@ pub fn parse_file(path : &std::path::Path) -> Result<EventBuilder, FileParseErro
     Ok(EventBuilder::long_form_text_note(post_content, tags_list).custom_created_at(Timestamp::from_secs(timestamp)))
 }
 
-fn parse_tag(tag_line : &String) -> Option<Vec<Tag>> {
-    let parts : Vec<&str> = tag_line.split('=').collect();
+fn parse_tag(tag_line : &String) -> Result<Vec<Tag>, FileParseError> {
+    let parts : Vec<&str> = tag_line.split('=').map(|s| s.trim()).collect();
     // TODO remove optimisitc assumption that the tags are well formed
 
     if parts.len() < 2 {
-        return None
+        return Err(FileParseError::TagParsingError(format!("Tag ill foremd. Expecting 'name = value'. Got: '{}'", tag_line)));
     }
      
-    match parts[0].trim() {
-        "title" => parse_title(parts[1].trim()),
-        "date" => parse_published_date(parts[1].trim()),
+    match parts[0] {
+        "title" => parse_title(parts[1]),
+        "date" => parse_published_date(parts[1]),
         "hashtags" => parse_tags(parts[1]),
-        &_ => None,
+        // ignore unkown tags
+        &_ => Ok(Vec::new()),
     }
     
 }
 
-fn parse_title(title: &str) -> Option<Vec<Tag>> {
-    Some(vec![Tag::title(title),Tag::identifier(title)])
+fn parse_title(title: &str) -> Result<Vec<Tag>, FileParseError> {
+    Ok(vec![Tag::title(title),Tag::identifier(title)])
 }
 
-fn parse_published_date(date_str: &str) -> Option<Vec<Tag>> {
+fn parse_published_date(date_str: &str) -> Result<Vec<Tag>, FileParseError> {
     match DateTime::parse_from_rfc3339(date_str) {
-        Ok(parsed) => Some(vec![
+        Ok(parsed) => Ok(vec![
             Tag::from_standardized(TagStandard::PublishedAt(
             Timestamp::from_secs(parsed.timestamp() as u64)))
             ]),
-        Err(_) => None,
+        Err(error) => Err(FileParseError::DateParsingError(date_str.to_string(), error)),
     }
 }
 
-fn parse_tags(tags: &str) -> Option<Vec<Tag>> {
+fn parse_tags(tags: &str) -> Result<Vec<Tag>, FileParseError> {
     if tags.is_empty() {
-        return Some(Vec::new())
+        return Ok(Vec::new())
     }
 
-    Some(tags.split(",").map(
+    Ok(tags.split(",").map(
         |s| Tag::from_standardized(TagStandard::Hashtag(String::from(s.trim())))).collect::<Vec<_>>())
 }
 
