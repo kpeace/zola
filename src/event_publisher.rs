@@ -14,10 +14,10 @@ enum CommunicationError {
 impl std::fmt::Display for CommunicationError {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         match self {
-            CommunicationError::ConnectionErr(relay, error) => write!(f, "{}: {}", relay, error),
-            CommunicationError::SendErr(relay, error) => write!(f, "{}: {}", relay, error),
-            CommunicationError::DisconnectErr(relay, error) => write!(f, "{}: {}", relay, error),
-            CommunicationError::SendAndDisconnectErr(relay, error) => write!(f, "{}: {};{}", relay, error[0], error[1]),
+            CommunicationError::ConnectionErr(relay, error) => write!(f, "{}: Connection error - {}", relay, error),
+            CommunicationError::SendErr(relay, error) => write!(f, "{}: Sending error - {}", relay, error),
+            CommunicationError::DisconnectErr(relay, error) => write!(f, "{}: Disconnecting error - {}", relay, error),
+            CommunicationError::SendAndDisconnectErr(relay, error) => write!(f, "{}: Send and Disconnect error - {};{}", relay, error[0], error[1]),
         }
     }
 }
