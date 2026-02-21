@@ -1,5 +1,6 @@
-use clap::{Parser, Subcommand, Args, ArgAction};
+use clap::{Parser, Subcommand, Args, ArgAction, ArgGroup};
 use std::path::PathBuf;
+use crate::metadata_tag::MetadataTag;
 
 
 #[derive(Parser, Debug)]
@@ -16,6 +17,8 @@ pub enum Commands {
     New(NewArgs),
     /// Deploy blog/site to Nostr relays
     Deploy(DeployArgs),
+    /// Add / Modify posts metadata
+    Metadata(MetaDataCommand),
 }
 
 #[derive(Args, Debug)]
@@ -47,7 +50,7 @@ pub struct NewArgs {
     /// post title. Will be the title tag and the name of the file
     #[arg(short = 't', long)]
     pub title: String,
-    
+
     /// path in which to place the new post
     #[arg(short='c', long, value_name = "DIR")]
     pub content_dir: PathBuf,
@@ -59,4 +62,86 @@ pub struct NewArgs {
     /// overide file if it already exists
     #[arg(short, long, action(ArgAction::SetTrue))]
     pub force: bool,
+}
+
+#[derive(Args, Debug)]
+pub struct MetaDataCommand {
+    #[command(subcommand)]
+    pub command: MetaDataArgs,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum MetaDataArgs {
+    /// prints out the metadata of a post
+    Show(MetaDataShowArgs),
+
+    /// Adds metadata fields
+    Add(MetaDataAddArgs),
+
+    /// Replaces a metadata
+    Replace(MetaDataReplaceArgs),
+}
+
+#[derive(Args, Debug)]
+pub struct MetaDataShowArgs {
+    #[arg(short, long, action(ArgAction::SetTrue))]
+    pub all: bool,
+
+    #[arg(short, long)]
+    pub path: PathBuf,
+
+    #[arg(short, long)]
+    pub recursive: bool,
+}
+
+#[derive(Args, Debug)]
+#[command(group(
+    ArgGroup::new("input")
+        .args(["value", "calc"])
+        .required(true)
+        .multiple(false)
+))]
+pub struct MetaDataAddArgs {
+    #[arg(short, long, value_enum)]
+    pub name: MetadataTag,
+
+    #[arg(short, long)]
+    pub value: Option<String>,
+
+    #[arg(
+        long,
+        requires_if("identifier", "name"),
+        requires_if("date", "name"),
+        conflicts_with = "value"
+    )]
+    pub calc: bool,
+
+    #[arg(short, long)]
+    pub path: PathBuf,
+}
+
+#[derive(Args, Debug)]
+#[command(group(
+    ArgGroup::new("input")
+        .args(["value", "calc"])
+        .required(true)
+        .multiple(false)
+))]
+pub struct MetaDataReplaceArgs {
+    #[arg(short, long, value_enum)]
+    pub name: MetadataTag,
+
+    #[arg(short, long)]
+    pub value: Option<String>,
+
+    #[arg(
+        long,
+        requires_if("identifier", "name"),
+        requires_if("date", "name"),
+        conflicts_with = "value"
+    )]
+    pub calc: bool,
+
+    #[arg(short, long)]
+    pub path: PathBuf,
 }

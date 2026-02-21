@@ -1,23 +1,36 @@
 use crate::cli::NewArgs;
-use std::fs::OpenOptions;
+use std::{fs::OpenOptions, path::PathBuf};
 use chrono::Utc;
 use std::io::Write;
+use indoc::indoc;
 
-macro_rules! RAW_NEW_CONTENT {
-    () => {
-"+++
-title = {title}
-date = {date}
-hashtags = 
-draft = true
-+++
-# {title}
-"
-    }
+fn raw_new_content(title: &str, date: &str) -> String {
+    let identifier = format!("{}_{}", title.replace(' ', "_"), date);
+
+    format!(
+        indoc! {"
+            +++
+            identifier = {}
+            title = {}
+            date = {}
+            hashtags =
+            draft = true
+            +++
+            # {}
+        "},
+        identifier,
+        title,
+        date,
+        title
+    )
+}
+
+fn get_new_file_path(dir: &PathBuf, title: &str) -> PathBuf {
+    dir.join(title.replace(' ', "-") + ".md")
 }
 
 pub fn do_new_content(args: NewArgs) {
-    let file_path = args.content_dir.join(args.title.replace(' ', "-") + ".md");
+    let file_path = get_new_file_path(&args.content_dir, &args.title);
 
     if file_path.exists() && !args.force {
         eprintln!("File '{}' exists! use --force to overide", file_path.to_string_lossy());
@@ -41,11 +54,51 @@ pub fn do_new_content(args: NewArgs) {
             }
         };
 
-        let write_res = file.write_all(
-            format!(RAW_NEW_CONTENT!(), title = &args.title, date = post_date).as_bytes()
-        );
+        let write_res = file.write_all(raw_new_content(&args.title, &post_date).as_bytes());
+
         match write_res {
             Err(error) => eprintln!("Error attemting to write to '{}': {}", file_path.to_string_lossy(), error),
             _ => (),
         }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::TempDir;
+    use std::fs;
+    use indoc::indoc;
+
+    #[test]
+    pub fn test_new_content() {
+        let expected_text = indoc! {"
+            +++
+            identifier = My_Post_2018-02-03T14:11:33+02:00
+            title = My Post
+            date = 2018-02-03T14:11:33+02:00
+            hashtags =
+            draft = true
+            +++
+            # My Post
+        "};
+
+        let dir = TempDir::new().unwrap();
+
+        let args = NewArgs {
+            title: "My Post".to_string(),
+            date: Some("2018-02-03T14:11:33+02:00".to_string()),
+            content_dir: dir.path().to_path_buf(),
+            force: false,
+        };
+
+        let new_file_path = get_new_file_path(&args.content_dir, &args.title);
+
+        do_new_content(args);
+
+        assert!(new_file_path.exists());
+
+        let content = fs::read_to_string(new_file_path).unwrap();
+        assert_eq!(content, expected_text);
+
+    }
 }
