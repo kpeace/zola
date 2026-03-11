@@ -55,8 +55,10 @@ pub fn parse_file(path : &std::path::Path) -> Result<EventBuilder, FileParseErro
         } else if in_header {
             // here call parse_tag and add to vector
             let post_metadata = PostMetadata::from_str(&line)?;
-            let tag_vec = post_metadata.as_tag()?;
-            tags_list.extend(tag_vec);
+            if post_metadata.is_nostr_tag() {
+                let tag_vec = post_metadata.as_tag()?;
+                tags_list.extend(tag_vec);
+            }
         }
     }
 
@@ -81,4 +83,69 @@ pub fn parse_file(path : &std::path::Path) -> Result<EventBuilder, FileParseErro
         .as_secs();
 
     Ok(EventBuilder::long_form_text_note(post_content, tags_list).custom_created_at(Timestamp::from_secs(timestamp)))
+}
+
+#[cfg(test)]
+mod tests {
+    use indoc::indoc;
+    use crate::file_parser::parse_file;
+    use tempfile::NamedTempFile;
+    use std::io::Write;
+    use nostr_sdk::prelude::*;
+    use crate::post_metadata::PostMetadata;
+    use crate::utils::file_parse_error::FileParseError;
+
+    #[test]
+    pub fn test_add_metadata_value() -> Result<(), FileParseError>{
+        let identifier = "My_Post_2018-02-03T14:11:33+02:00";
+        let title = "My Post";
+        let date = "2018-02-03T14:11:33+02:00";
+        let body = "This is a test post";
+        let zola_hashtag = "zola";
+
+        let post = format!(
+            indoc! {"
+                +++
+                identifier = {}
+                title = {}
+                date = {}
+                hashtags = {}
+                draft = true
+                +++
+                # {}
+
+                {}
+            "},
+            identifier,
+            title,
+            date,
+            zola_hashtag,
+            title,
+            body,
+        );
+        let mut tmp = NamedTempFile::new().unwrap();
+        write!(tmp,"{post}").unwrap();
+
+        let event_builder = parse_file(tmp.path()).expect("Parsing failed!");
+
+        // generate th event with throw away keys
+        let event = event_builder.to_event(&nostr_sdk::Keys::new(SecretKey::generate())).expect("Error building event");
+
+        assert_eq!(event.kind, nostr_sdk::Kind::LongFormTextNote);
+
+        // vrify hat we hav all the tags we need
+        let mut must_have_tags : Vec<Tag> = vec![
+            Tag::title(title),
+            Tag::identifier(identifier),
+            PostMetadata::new("date", date).as_tag()?.into_iter().next().ok_or(FileParseError::NotFound("No tag found".into()))?,
+            ];
+        must_have_tags.extend(PostMetadata::new("hashtags", zola_hashtag).as_tag()?);
+
+        for tag in event.tags.clone() {
+            must_have_tags.retain(|x| x.kind() != tag.kind());
+        }
+        assert!(must_have_tags.is_empty(), "Missing tags from event: {:?}", must_have_tags);
+
+        Ok(())
+    }
 }

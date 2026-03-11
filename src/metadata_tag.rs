@@ -7,7 +7,7 @@ pub enum MetadataTag {
     Identifier,
     Title,
     Date,
-    Hashtag,
+    Hashtags,
     Draft,
 }
 

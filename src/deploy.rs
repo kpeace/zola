@@ -13,7 +13,7 @@ pub async fn do_deploy(args : DeployArgs) -> Result<(), ()> {
         },
         Result::Ok(key) => key
     };
-    
+
     println!("using private key which matches the public key {}", sign_key.public_key.to_hex());
 
     // load a file

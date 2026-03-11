@@ -9,10 +9,10 @@ use nostr_sdk::prelude::*;
 use crate::utils::parser_utils::*;
 use chrono::Utc;
 
-
 pub struct PostMetadata {
     name: String,
     value: String,
+    nostr_tag: bool,
 }
 
 impl fmt::Display for PostMetadata {
@@ -22,11 +22,20 @@ impl fmt::Display for PostMetadata {
 }
 
 impl PostMetadata {
+    const INTERNAL_METADATA: &'static [&'static str] = &[
+        "draft",
+        ];
+
     pub fn new(name: &str, value: &str) -> Self {
         Self {
             name: name.to_string(),
             value: value.to_string(),
+            nostr_tag: !Self::INTERNAL_METADATA.contains(&name),
         }
+    }
+
+    pub fn is_nostr_tag (&self,) -> bool {
+        self.nostr_tag
     }
 
     pub fn from_str(line: &str) -> Result<Self, FileParseError>{
@@ -47,7 +56,7 @@ impl PostMetadata {
                     MetadataTag::Identifier => parse_identifier(self.value.as_str()),
                     MetadataTag::Title => parse_title(self.value.as_str()),
                     MetadataTag::Date => parse_published_date(self.value.as_str()),
-                    MetadataTag::Hashtag => parse_tags(self.value.as_str()),
+                    MetadataTag::Hashtags => parse_tags(self.value.as_str()),
                     MetadataTag::Draft => Err(FileParseError::TagParsingError(format!("tag '{}' is internal. Can't be converted to Nostr Tag", self.name))),
                 }
             },
