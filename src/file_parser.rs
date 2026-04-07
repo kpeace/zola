@@ -82,7 +82,11 @@ pub fn parse_file(path : &std::path::Path) -> Result<EventBuilder, FileParseErro
         .map_err(FileParseError::DateConversionError)?
         .as_secs();
 
-    Ok(EventBuilder::long_form_text_note(post_content, tags_list).custom_created_at(Timestamp::from_secs(timestamp)))
+    Ok(
+        EventBuilder::long_form_text_note(post_content)
+            .tags(tags_list)
+            .custom_created_at(Timestamp::from_secs(timestamp))
+    )
 }
 
 #[cfg(test)]
@@ -129,7 +133,7 @@ mod tests {
         let event_builder = parse_file(tmp.path()).expect("Parsing failed!");
 
         // generate th event with throw away keys
-        let event = event_builder.to_event(&nostr_sdk::Keys::new(SecretKey::generate())).expect("Error building event");
+        let event = event_builder.sign_with_keys(&nostr_sdk::Keys::new(SecretKey::generate())).expect("Error building event");
 
         assert_eq!(event.kind, nostr_sdk::Kind::LongFormTextNote);
 

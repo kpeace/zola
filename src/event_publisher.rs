@@ -1,8 +1,8 @@
 use nostr_sdk::prelude::*;
 use crate::event_collector::EventsList;
-use std::time::Duration;
 use futures::future::join_all;
 use crate::cli::DeployArgs;
+use crate::utils::event_utils::*;
 
 enum CommunicationError {
     ConnectionErr(String, nostr_sdk::client::Error),
@@ -24,7 +24,7 @@ impl std::fmt::Display for CommunicationError {
 
 pub async fn publish_events(args: DeployArgs, sign_key: Keys) {
     // lets collect all events
-    let mut events = crate::event_collector::EventsList::new(sign_key.clone(), args.relays.as_slice());
+    let mut events = crate::event_collector::EventsList::new(sign_key.clone());
     events.add_from_path(args.path.as_path());
 
     if args.print_event {
@@ -42,9 +42,9 @@ pub async fn publish_events(args: DeployArgs, sign_key: Keys) {
     if args.print {
         println!("Summery of events to pusblish");
         for event in events.get_events() {
-            println!("Title: {}, Published: {}, Last Modified {}", 
-                event.get_tag_content(TagKind::Title).unwrap(),
-                event.get_tag_content(TagKind::PublishedAt).unwrap(),
+            println!("Title: {}, Published: {}, Last Modified {}",
+                get_tag_content(&event, TagKind::Title).unwrap(),
+                get_tag_content(&event, TagKind::PublishedAt).unwrap(),
                 event.created_at);
         }
     }
@@ -54,11 +54,9 @@ pub async fn publish_events(args: DeployArgs, sign_key: Keys) {
     }
 
     // create the client
-    let opts = Options::new()
-        .skip_disconnected_relays(true)
-        .connection_timeout(Some(Duration::from_secs(10)))
-        .send_timeout(Some(Duration::from_secs(5)));
-    let client = Client::with_opts(&sign_key, opts);
+    let client = Client::builder()
+        .signer(sign_key)
+        .build();
 
     // add relays to client
     for url in args.relays.as_slice() {
@@ -94,7 +92,7 @@ async fn publish_to_relay(relay : &str, events : &EventsList, client : &Client) 
     }
 
     for event in events.get_events() {
-        let send_future = client.send_event_to([relay], event.clone()).await;
+        let send_future = client.send_event_to([relay], &event).await;
         match send_future {
             Err(error) => match client.disconnect_relay(relay).await {
                 Err(disconnet_err) => return Err(CommunicationError::SendAndDisconnectErr(relay.to_string(), [error, disconnet_err])),

@@ -6,6 +6,7 @@ use nostr_sdk::prelude::*;
 use crate::file_parser;
 use glob::glob;
 use regex::Regex;
+use crate::utils::event_utils::*;
 
 const MD_LINK_REGEX : &str = r#"\[([^\[]*?)\]\((.*?)\)"#;
 
@@ -33,15 +34,13 @@ type EventsContainer = HashMap<std::path::PathBuf, nostr::Event>;
 pub struct EventsList {
     events : EventsContainer,
     keys : Keys,
-    relays : Vec<String>,
 }
 
 impl EventsList {
-    pub fn new(keys: Keys, relays: &[String]) -> Self {
+    pub fn new(keys: Keys) -> Self {
         Self {
             events : HashMap::new(),
             keys : keys,
-            relays : relays.to_vec(),
         }
     }
 
@@ -66,7 +65,7 @@ impl EventsList {
 
     fn add_from_file(&mut self, path : &std::path::Path) {
         match file_parser::parse_file(path) {
-            Ok(event_builder) => match event_builder.to_event(&self.keys) {
+            Ok(event_builder) => match event_builder.sign_with_keys(&self.keys) {
                 Ok(event) => match path.canonicalize() {
                     Ok(canonical_path) => _ = self.events.insert(canonical_path, event),
                     Err(error) => eprintln!("Cannot canonicalize path: {}. {}", path.to_string_lossy(), error),
@@ -123,7 +122,6 @@ impl EventsList {
             };
 
             let mut coordinate : Coordinate = Coordinate::new(Kind::LongFormTextNote, self.keys.public_key);
-            // TODO crate the tag only once tosave cpu
 
             let event = match self.events.get(&path) {
                 Some(event) => event,
@@ -133,8 +131,7 @@ impl EventsList {
                 }
             };
 
-            coordinate.identifier = event.get_tag_content(TagKind::SingleLetter(SingleLetterTag::lowercase(Alphabet::D))).unwrap().to_string();
-            coordinate.relays = self.relays.clone();
+            coordinate.identifier = get_tag_content(event, TagKind::SingleLetter(SingleLetterTag::lowercase(Alphabet::D))).unwrap().to_string();
             let nostr_uri = coordinate.to_nostr_uri().unwrap();
 
             replaced_content = file_path_to_nostr_uri(&replaced_content, &title, &path_str, &nostr_uri);
@@ -161,9 +158,10 @@ impl EventsList {
                         };
                         let post_content = self.replace_path_with_uri(posts_links, &event.content, origin_post_dir);
                         return Some(
-                            EventBuilder::long_form_text_note(post_content, event.tags.clone())
-                            .custom_created_at(event.created_at)
-                            .to_event(&self.keys).unwrap()
+                            EventBuilder::long_form_text_note(post_content)
+                                .tags(event.tags.clone())
+                                .custom_created_at(event.created_at)
+                                .sign_with_keys(&self.keys).unwrap()
                         )
                     },
                     None => return None,
