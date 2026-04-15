@@ -1,8 +1,11 @@
+use std::thread::sleep;
+
 use nostr_sdk::prelude::*;
 use crate::event_collector::EventsList;
 use futures::future::join_all;
 use crate::cli::DeployArgs;
 use crate::utils::event_utils::*;
+use std::time::Duration;
 
 enum CommunicationError {
     ConnectionErr(String, nostr_sdk::client::Error),
@@ -85,6 +88,7 @@ pub async fn publish_events(args: DeployArgs, sign_key: Keys) {
 }
 
 async fn publish_to_relay(relay : &str, events : &EventsList, client : &Client) -> Result<String, CommunicationError> {
+    let delay = Duration::from_millis(120); // ~8 events/sec
     let connect_future = client.connect_relay(relay).await;
     match connect_future {
         Err(error) => return Err(CommunicationError::ConnectionErr(relay.to_string(), error)),
@@ -100,6 +104,7 @@ async fn publish_to_relay(relay : &str, events : &EventsList, client : &Client) 
             }
             _ => (),
         }
+        sleep(delay);
     }
 
     let disconnect_future = client.disconnect_relay(relay).await;
