@@ -12,15 +12,42 @@ cargo build release
 ```
 
 ## Running
+### Creating a Zola blog
+First create a directory where your blog will live
+```
+$ mkdir <blog name>
+$ cd <blog name>
+```
+
+Now you can initilize te blog with `zola init`
+```
+zola init --help
+Create an empty blog directory
+
+Usage: zola init --title <TITLE> --public-key <PUBLIC_KEY>
+
+Options:
+  -t, --title <TITLE>
+  -k, --public-key <PUBLIC_KEY>
+  -h, --help                     Print help
+  -V, --version                  Print version
+```
+Example:
+```
+zola init --title "Super Interesting Blog" --public-key 8e43961e8e488784a4046735a5b5863b39a2b51273a537aae277536fab94700c
+```
+
 ### List options
 ```
 zola --help
 Usage: zola <COMMAND>
 
 Commands:
-  new     Adds posts/documents to blog/site
-  deploy  Deploy blog/site to Nostr relays
-  help    Print this message or the help of the given subcommand(s)
+  init      Create an empty blog directory
+  new       Adds posts/documents to blog/site
+  deploy    Deploy blog/site to Nostr relays
+  metadata  Add / Modify posts metadata
+  help      Print this message or the help of the given subcommand(s)
 
 Options:
   -h, --help     Print help

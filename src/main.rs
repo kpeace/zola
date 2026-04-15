@@ -1,6 +1,7 @@
 use clap::Parser;
 use zola::cli::{Cli, Commands, MetaDataArgs};
 use zola::deploy;
+use zola::init_zola;
 use zola::new;
 use zola::metadata_show;
 use zola::metadata_add;
@@ -11,6 +12,9 @@ async fn main() -> Result<(), ()> {
     let cli = Cli::parse();
 
     match cli.command {
+        Commands::Init(args) => {
+            init_zola::do_init_zola(args);
+        },
         Commands::Deploy(args) => {
             deploy::do_deploy(args).await?;
         },

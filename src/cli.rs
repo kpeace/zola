@@ -13,6 +13,8 @@ pub struct Cli {
 
 #[derive(Subcommand, Debug)]
 pub enum Commands {
+    /// Create an empty blog directory
+    Init(InitArgs),
     /// Adds posts/documents to blog/site
     New(NewArgs),
     /// Deploy blog/site to Nostr relays
@@ -22,7 +24,21 @@ pub enum Commands {
 }
 
 #[derive(Args, Debug)]
+pub struct InitArgs {
+    #[arg(short = 't', long)]
+    pub title: String,
+
+    #[arg(short = 'k', long)]
+    pub public_key: String,
+}
+
+#[derive(Args, Debug)]
 pub struct DeployArgs {
+    /// When sel will deploy all posts found in path.
+    /// Otherwise will deploy only posts not found on relay
+    #[arg(short = 'a', long, action(ArgAction::SetFalse))]
+    pub all: bool,
+
     #[arg(short = 'k', long)]
     pub private_key: String,
 
