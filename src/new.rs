@@ -7,7 +7,7 @@ use indoc::indoc;
 fn raw_new_content(title: &str, date: &str) -> String {
     let identifier = format!("{}_{}", title.replace(' ', "_"), date);
 
-    format!(
+    std::format!(
         indoc! {"
             +++
             identifier = {}
